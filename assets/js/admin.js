@@ -1,0 +1,22 @@
+const SECS={qualifications:'المؤهلات (الدرجة | الجامعة | الدولة | السنة)',experiences:'الخبرات (المنصب | المؤسسة | الوصف | من | إلى)',research:'البحوث (العنوان | المجلة | السنة | DOI | الرابط)',books:'الكتب',conferences:'المؤتمرات',awards:'الجوائز',courses:'الدورات'};
+let facs=[];
+(async()=>{const{data:{session}}=await sb.auth.getSession();if(!session)return location.href='login.html';
+ const{data:a}=await sb.from('admin_profiles').select('active').eq('user_id',session.user.id).maybeSingle();
+ if(!a?.active){pane.innerHTML='<p class="err">هذا الحساب ليس مشرفًا. اطلب من المشرف إضافته في جدول admin_profiles.</p>';return}
+ document.querySelectorAll('aside [data-t]').forEach(b=>b.onclick=()=>T[b.dataset.t]());out.onclick=async()=>{await sb.auth.signOut();location.href='login.html'};T.dash()})();
+async function up(bucket,file,max,types){if(!file)return null;if(file.size>max*1048576)throw new Error(`الحد الأقصى ${max}MB`);if(!types.includes(file.type))throw new Error('نوع الملف غير مدعوم');
+ const p=Date.now()+'-'+file.name.replace(/[^\w.-]/g,'_');const{error}=await sb.storage.from(bucket).upload(p,file,{upsert:true});if(error)throw error;return sb.storage.from(bucket).getPublicUrl(p).data.publicUrl}
+const since=d=>new Date(Date.now()-d*864e5).toISOString();
+const cnt=async(t,f=q=>q)=>(await f(sb.from(t).select('*',{count:'exact',head:true}))).count??0;
+const T={
+async dash(){const[a,p,f,v,t]=await Promise.all([cnt('doctors'),cnt('doctors',q=>q.eq('published',true)),cnt('faculties'),cnt('page_views'),cnt('page_views',q=>q.gte('created_at',new Date().toISOString().slice(0,10)))]);
+ pane.innerHTML=`<h2>الإحصائيات</h2><div class="kpis"><div><b>${a}</b>كل الملفات</div><div><b>${p}</b>منشور</div><div><b>${a-p}</b>غير منشور</div><div><b>${f}</b>كليات</div><div><b>${v}</b>مشاهدات</div><div><b>${t}</b>اليوم</div></div>`},
+async docs(){facs=(await sb.from('faculties').select('*').order('name_ar')).data||[];const{data}=await sb.from('doctors').select('id,name_ar,title,published').order('created_at',{ascending:false});
+ pane.innerHTML=`<h2>أعضاء هيئة التدريس</h2><button class="btn" onclick="form()">إضافة عضو</button><input id="fl" placeholder="تصفية بالاسم" oninput="document.querySelectorAll('#dt tr').forEach(r=>r.hidden=!norm(r.textContent).includes(norm(this.value)))"><div class="tw"><table id="dt">${(data||[]).map(d=>`<tr><td>${esc(d.title)} ${esc(d.name_ar)}</td><td>${d.published?'منشور':'مسودة'}</td><td><button onclick="form('${d.id}')">تعديل</button><a href="doctor.html?id=${d.id}" target="_blank">معاينة</a><button class="danger" onclick="delDoc('${d.id}')">حذف</button></td></tr>`).join('')}</table></div>`},
+async facs(){const{data}=await sb.from('faculties').select('*').order('name_ar');pane.innerHTML=`<h2>الكليات</h2><form id="ff" class="row"><input name="name_ar" placeholder="اسم الكلية" required><input name="name_en" placeholder="English name"><button class="btn">إضافة كلية</button></form><div class="tw"><table>${(data||[]).map(f=>`<tr><td>${esc(f.name_ar)}</td><td>${esc(f.name_en)}</td><td><button class="danger" onclick="sb.from('faculties').delete().eq('id','${f.id}').then(T.facs)">حذف</button></td></tr>`).join('')}</table></div>`;
+ ff.onsubmit=async e=>{e.preventDefault();await sb.from('faculties').insert(Object.fromEntries(new FormData(ff)));T.facs()}},
+async set(){const{data:s}=await sb.from('university_settings').select('*').eq('id',1).single();
+ pane.innerHTML=`<h2>إعدادات الجامعة</h2><form id="sf" class="card"><label>الشعار<input type="file" name="logo" accept="image/png,image/jpeg,image/svg+xml,image/webp"></label>${s.logo_url?`<img src="${esc(s.logo_url)}" class="prev">`:''}
+ <label>الاسم بالعربية<input name="name_ar" value="${esc(s.name_ar)}"></label><label>English name<input name="name_en" value="${esc(s.name_en)}"></label><label>البريد<input name="email" value="${esc(s.email||'')}"></label><label>الهاتف<input name="phone" value="${esc(s.phone||'')}"></label>
+ <label>شفافية العلامة المائية <input type="range" name="wm_opacity" min="0" max=".3" step=".01" value="${s.wm_opacity}"></label><label>حجم العلامة المائية <input type="range" name="wm_size" min="20" max="120" value="${s.wm_size}"></label>
+ <label>الموضع<select name="wm_pos">${['center','top','bottom','left','right'].map(p=>`<option ${p===s.wm_pos?'selected':''}>${p}</option>`).join('')}</select></label><button class="btn">حفظ الإعدادات</button><p id="msg"></p></form>`;
